@@ -92,6 +92,7 @@ jobs:
                     i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                   } else {
                     i = p.createIntent();
+                    if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                   }
                   try { startActivityForResult(i, 1); }
                   catch (Exception e) { callback.onReceiveValue(null); callback = null; }
@@ -107,7 +108,10 @@ jobs:
               Uri[] out = null;
               if (res == RESULT_OK) {
                 if (photo != null) out = new Uri[]{photo};
-                else out = WebChromeClient.FileChooserParams.parseResult(res, data);
+                else if (data != null && data.getClipData() != null) {
+                  out = new Uri[data.getClipData().getItemCount()];
+                  for (int n = 0; n < out.length; n++) out[n] = data.getClipData().getItemAt(n).getUri();
+                } else out = WebChromeClient.FileChooserParams.parseResult(res, data);
               }
               callback.onReceiveValue(out);
               callback = null;
