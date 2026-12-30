@@ -15,8 +15,8 @@ jobs:
           mkdir -p $M/assets $M/java/uz/kartochka $M/res/xml
           cp kartochka.html $M/assets/index.html
           cat > app/settings.gradle <<'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          pluginManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral() } }
           include ':app'
           EOF
           echo 'android.useAndroidX=true' > app/gradle.properties
@@ -122,7 +122,7 @@ jobs:
           cp node_modules/tesseract.js/dist/tesseract.min.js node_modules/tesseract.js/dist/worker.min.js $O/
           cp node_modules/tesseract.js-core/tesseract-core* $O/core/
           gunzip -c node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz > $O/eng.traineddata
-      - run: gradle -p app assembleDebug
+      - run: gradle -p app assembleDebug || (sleep 60 && gradle -p app assembleDebug) || (sleep 180 && gradle -p app assembleDebug)
       - uses: actions/upload-artifact@v4
         with:
           name: kartochka-apk
