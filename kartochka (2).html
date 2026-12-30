@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kartochka</title>
+<style>
+:root{--bg:#eef2f7;--card:#fff;--ink:#14213d;--a:#2448c8;--ok:#14794a;--no:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#101828;--card:#1d2939;--ink:#eef2f7;--a:#6f8cff;--ok:#4cc38a;--no:#ff8a80;color-scheme:dark}}
+body{margin:0 auto;max-width:480px;padding:16px;background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif}
+input,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #8886;background:var(--card);color:var(--ink)}
+button{background:var(--a);color:#fff;border:0}
+nav{display:flex;gap:6px}
+#card{background:var(--card);border-radius:18px;padding:48px 16px;text-align:center;font-size:30px;margin:12px 0;box-shadow:6px 6px 0 var(--a);overflow-wrap:anywhere}
+.ok{color:var(--ok)}.no{color:var(--no)}
+li{margin:6px 0;overflow-wrap:anywhere}li button{width:auto;padding:2px 10px;margin-left:8px;background:var(--no)}
+.btn{display:block;text-align:center;padding:14px;margin:6px 0;border-radius:10px;background:var(--a);color:#fff}
+</style></head><body>
+<nav><button onclick="show('play')">Mashq</button><button onclick="show('add')">📷 Qo‘shish</button><button onclick="show('list')">Ro‘yxat</button></nav>
+<label class="btn">📷 Kamera<input hidden type="file" accept="image/*" capture="environment" onchange="scan(this)"></label>
+<label class="btn">🖼 Galereya (50 tagacha rasm)<input hidden type="file" accept="image/*" multiple onchange="scan(this)"></label>
+<p id="info" aria-live="polite"></p>
+<p id="stat"></p>
+<section id="play">
+ <div id="card"></div>
+ <form id="f"><input id="ans" placeholder="Tarjimasini yozing" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="go">Tekshirish</button></form>
+ <p id="msg" aria-live="polite"></p>
+</section>
+<section id="add" hidden>
+ <button onclick="page61()">61-betdagi 24 ta so‘zni qo‘shish</button>
+ <input id="w" placeholder="So‘z (old tomoni)"><input id="t" placeholder="Tarjimasi (orqa tomoni)"><button onclick="addOne()">Kartochka qo‘shish</button>
+ <p>Ko‘p so‘zni birdan qo‘shish: har qatorga bittadan, <b>so‘z = tarjima</b></p>
+ <textarea id="bulk" rows="7" placeholder="apple = olma&#10;book = kitob"></textarea><button onclick="addBulk()">Hammasini qo‘shish</button>
+ 
+</section>
+<section id="list" hidden>
+ <button onclick="again()">Topilganlarni qayta mashq qilish</button>
+ <button onclick="backup()">Zaxira matnini ko‘rsatish</button>
+ <textarea id="bk" rows="5" hidden readonly></textarea>
+ <input id="q" placeholder="Qidirish" oninput="draw()">
+ <ul id="ul"></ul>
+</section>
+<script>
+const MAX=10000,KEY='kartochka',$=id=>document.getElementById(id);
+let d={left:[],found:[]},wait=false;
+try{d=JSON.parse(localStorage.getItem(KEY))||d}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){alert('Saqlab bo‘lmadi. Faylni Chrome brauzerida oching.')}stat()}
+function stat(){$('stat').textContent=`Topilmagan: ${d.left.length} | Topilgan: ${d.found.length} | Jami: ${d.left.length+d.found.length}/${MAX}`}
+function norm(s){return s.toLowerCase().replace(/[‘’ʻʼ`´]/g,"'").replace(/\s+/g,' ').trim()}
+function mix(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function put(w,t){w=w.trim();t=t.trim();if(!w||!t||d.left.length+d.found.length>=MAX)return 0;d.left.splice(Math.random()*(d.left.length+1)|0,0,[w,t]);return 1}
+function next(){wait=false;const c=d.left[0];$('card').textContent=c?c[0]:(d.found.length?'Hammasi topildi!':'Avval kartochka qo‘shing');$('ans').value='';$('ans').disabled=!c;$('go').textContent='Tekshirish';$('msg').textContent=''}
+$('f').onsubmit=e=>{e.preventDefault();if(wait){next();$('ans').focus();return}
+ const c=d.left[0],a=norm($('ans').value);if(!c||!a)return;
+ const ok=a===norm(c[1])||c[1].split(/[,;\/]/).some(x=>norm(x)===a);
+ d.left.shift();(ok?d.found:d.left).push(c);save();wait=true;
+ $('msg').className=ok?'ok':'no';$('msg').textContent=ok?'✓ To‘g‘ri!':'✗ Xato. To‘g‘ri javob: '+c[1];$('go').textContent='Keyingisi'};
+function addOne(){if(put($('w').value,$('t').value)){save();$('w').value=$('t').value='';$('info').textContent='Qo‘shildi';$('w').focus()}else $('info').textContent='Ikkala tomonni to‘ldiring (limit '+MAX+')'}
+function addBulk(){let n=0;const bad=[];for(const l of $('bulk').value.split('\n')){if(!l.trim())continue;const m=l.match(/^(.+?)(?:=|\t| - | — )(.+)$/);if(m&&put(m[1],m[2]))n++;else bad.push(l)}save();$('bulk').value=bad.join('\n');$('info').textContent=`${n} ta qo‘shildi`+(bad.length?`, ${bad.length} ta qo‘shilmadi`:'')}
+function draw(){const q=norm($('q').value),ul=$('ul');ul.textContent='';let n=0;for(const k of ['left','found'])for(const c of d[k]){if(n>=200)return;if(q&&!norm(c[0]+' '+c[1]).includes(q))continue;n++;const li=document.createElement('li'),b=document.createElement('button');li.textContent=(k==='found'?'✓ ':'')+c[0]+' = '+c[1];b.textContent='×';let sure=false;b.onclick=()=>{if(!sure){sure=true;b.textContent='O‘chirilsinmi?';return}d[k].splice(d[k].indexOf(c),1);save();draw()};li.append(b);ul.append(li)}}
+function again(){d.left=mix(d.left.concat(d.found));d.found=[];save();draw()}
+function backup(){$('bk').hidden=false;$('bk').value=d.left.concat(d.found).map(c=>c[0]+' = '+c[1]).join('\n');$('bk').select()}
+function show(s){for(const x of ['play','add','list'])$(x).hidden=x!==s;if(s==='play')next();if(s==='list')draw()}
+if(!d.p61){for(const l of `bury=ko‘mmoq, dafn qilmoq
+politician=siyosatchi
+embassy=elchixona
+politics=siyosat
+silk=ipak
+tent=chodir
+neutral=betaraf, xolis
+retire=iste’foga chiqmoq
+reach=yetib bormoq
+period=vaqt, muddat, davr
+popularity=mashhurlik
+respect=hurmat qilmoq
+initial=boshlang‘ich, birinchi
+image=tasvir
+mark=qoldirmoq, iz qoldirmoq
+appreciate=qadrlamoq, qadriga yetmoq
+shadow=soya
+involve=taqozo qilmoq, o‘z ichiga olmoq
+recent=so‘ngi, oxirgi, yaqindagi
+set up=asos solmoq, yo‘lga qo‘ymoq
+inner=ichki
+charity=xayriya, ehson
+encourage=ruhlantirmoq, qo‘llab quvvatlamoq
+prevent=oldini olmoq, saqlab qolmoq`.split('\n')){const[a,b]=l.split('=');if(!d.left.concat(d.found).some(c=>c[0]===a))put(a,b)}d.p61=1;save()}
+
+const P61=`bury=ko‘mmoq, dafn qilmoq
+politician=siyosatchi
+embassy=elchixona
+politics=siyosat
+silk=ipak
+tent=chodir
+neutral=betaraf, xolis
+retire=iste’foga chiqmoq
+reach=yetib bormoq
+period=vaqt, muddat, davr
+popularity=mashhurlik
+respect=hurmat qilmoq
+initial=boshlang‘ich, birinchi
+image=tasvir
+mark=qoldirmoq, iz qoldirmoq
+appreciate=qadrlamoq, qadriga yetmoq
+shadow=soya
+involve=taqozo qilmoq, o‘z ichiga olmoq
+recent=so‘ngi, oxirgi, yaqindagi
+set up=asos solmoq, yo‘lga qo‘ymoq
+inner=ichki
+charity=xayriya, ehson
+encourage=ruhlantirmoq, qo‘llab quvvatlamoq
+prevent=oldini olmoq, saqlab qolmoq`;
+function page61(){const have=new Set(d.left.concat(d.found).map(c=>norm(c[0])));let n=0;for(const l of P61.split('\n')){const [w,t]=l.split('=');if(!have.has(w))n+=put(w,t)}save();$('info').textContent=n+' ta so‘z qo‘shildi'}
+const APK=location.hostname==='appassets.androidplatform.net',local=p=>new URL(p,location.href).href;
+function lib(){return window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=APK?'ocr/tesseract.min.js':'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)})}
+async function clean(f){const im=await createImageBitmap(f),k=Math.min(1,2000/Math.max(im.width,im.height)),W=im.width*k|0,H=im.height*k|0,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0,W,H);
+ const img=x.getImageData(0,0,W,H),p=img.data,g=new Uint8Array(W*H),S=new Float64Array((W+1)*(H+1)),dark=new Uint8Array(W*H);
+ for(let y=0;y<H;y++){let row=0;for(let X=0;X<W;X++){const i=y*W+X;g[i]=p[i*4]*.3+p[i*4+1]*.59+p[i*4+2]*.11;row+=g[i];S[(y+1)*(W+1)+X+1]=S[y*(W+1)+X+1]+row}}
+ for(let y=0;y<H;y++)for(let X=0;X<W;X++){const a=Math.max(0,X-20),b=Math.min(W,X+21),t=Math.max(0,y-20),u=Math.min(H,y+21),m=(S[u*(W+1)+b]-S[t*(W+1)+b]-S[u*(W+1)+a]+S[t*(W+1)+a])/((b-a)*(u-t));dark[y*W+X]=g[y*W+X]<m-18?1:0}
+ const seen=new Uint8Array(W*H);
+ for(let i=0;i<W*H;i++){if(!dark[i]||seen[i])continue;const q=[i];seen[i]=1;let a=W,b=0,t=H,u=0;
+  for(let n=0;n<q.length;n++){const X=q[n]%W,y=q[n]/W|0;a=Math.min(a,X);b=Math.max(b,X);t=Math.min(t,y);u=Math.max(u,y);
+   for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const nx=X+dx,ny=y+dy,j=ny*W+nx;if(nx>=0&&ny>=0&&nx<W&&ny<H&&dark[j]&&!seen[j]){seen[j]=1;q.push(j)}}}
+  if(b-a>=150||u-t>=80)for(const j of q)dark[j]=0}
+ for(let i=0;i<W*H;i++){p[i*4]=p[i*4+1]=p[i*4+2]=dark[i]?0:255}
+ x.putImageData(img,0,0);return c}
+let busy=false;
+async function scan(input){const files=[...input.files].slice(0,50),extra=input.files.length-files.length;input.value='';if(!files.length||busy)return;busy=true;
+ const info=$('info');info.style.whiteSpace='pre-line';info.textContent='Tayyorlanmoqda...';
+ const have=new Set(d.left.concat(d.found).map(c=>norm(c[0]))),added=[];let failed=0,w;
+ try{await lib();w=await Tesseract.createWorker('eng',1,APK?{workerPath:local('ocr/worker.min.js'),corePath:local('ocr/core'),langPath:local('ocr'),gzip:false,workerBlobURL:false,cacheMethod:'none'}:{});await w.setParameters({tessedit_pageseg_mode:'4'})}
+ catch(e){info.textContent='O‘qish vositasi ochilmadi. Qayta urinib ko‘ring.';busy=false;return}
+ for(let n=0;n<files.length;n++){info.textContent=`${n+1}/${files.length}-rasm o‘qilyapti. Kartochkalar: ${added.length}`;
+ try{const {data}=await w.recognize(await clean(files[n]));
+  const rows=[];
+  for(const line of data.lines){const g=[];let end=null;const h=line.bbox.y1-line.bbox.y0;
+   for(const x of line.words){const t=x.text.replace(/[|\\\/\[\](){}]/g,'').trim();if(!t)continue;
+    if(end===null||x.bbox.x0-end>h*1.5)g.push({x:x.bbox.x0,t});else g[g.length-1].t+=' '+t;end=x.bbox.x1}
+   for(let i=g.length-1;i>=0;i--)if((g[i].t.match(/[a-z]/gi)||[]).length<2)g.splice(i,1);
+   if(g.length>1&&/^[a-z][a-z '-]+$/i.test(g[0].t)){const last=g[g.length-1];rows.push({w:g[0].t,t:last.t,x:last.x})}
+   else if(g.length===1&&rows.length&&Math.abs(g[0].x-rows[rows.length-1].x)<h*5)rows[rows.length-1].t+=' '+g[0].t}
+  for(const r of rows){const k=norm(r.w);if(!have.has(k)&&put(r.w,r.t)){have.add(k);added.push(r.w+' = '+r.t)}}
+  save()
+ }catch(e){failed++}}
+ await w.terminate();busy=false;if(!wait&&!$('ans').value)next();
+ info.textContent=`${added.length} ta kartochka yaratildi.`+(failed?` ${failed} ta rasm o‘qilmadi.`:'')+(extra?` 50 tadan ortiq ${extra} ta rasm olinmadi.`:'')+(added.length?'\n'+added.slice(0,30).join('\n'):'')}
+mix(d.left);stat();next();
+</script></body></html>
